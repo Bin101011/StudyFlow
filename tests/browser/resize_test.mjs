@@ -1,4 +1,4 @@
-// 오늘 탭 크기 끌기 시험: 칸 사이 손잡이로 시간표 칸·오른쪽 칸 너비, 메모 위 선으로 메모 칸 높이를 바꾼다.
+// 칸 크기 끌기 시험: 오늘 탭의 칸 사이 손잡이로 시간표 칸·오른쪽 칸 너비, 메모 위 선으로 메모 칸 높이, 캘린더 탭의 내 캘린더 목록 너비를 바꾼다.
 // 헤드리스 Edge를 CDP로 조종, 실제 마우스 입력, 가짜 Google 서버 5057번.
 // 확장 프로그램을 끄고 띄운다 (이유는 tests/README.md의 "알려진 함정")
 import { spawn } from "node:child_process";
@@ -126,6 +126,8 @@ check("설정 탭의 메모 칸 높이 슬라이더 글자도 210px", (await sli
 s = await state();
 await drag(s.memoHandle.x, s.memoHandle.y, s.memoHandle.x, s.memoHandle.y - 2000, 10);
 s2 = await state();
+// 놓은 뒤의 저장(saveSettings)이 끝날 때까지 기다린 뒤 읽는다 (바로 읽으면 앞의 값 210이 읽힐 수 있다)
+await waitFor(async () => (await saved())[2] === (await js(`settings.dayMemoHeight`)));
 const tall = (await saved())[2];
 check("위로 아주 많이 끌어도 할 일 목록은 80px 남는다", near(s2.list, 80), s2);
 check("저장된 값은 실제로 보이는 메모 칸 높이와 같다(보이지 않는 여분을 저장하지 않는다)", near(tall, s2.memo) && s2.set[2] === tall && tall < 600, [tall, s2.memo]);
@@ -184,6 +186,64 @@ await js(`document.querySelector('.tab-button[data-tab="today"]').click()`); awa
 s = await state();
 check("오늘 탭도 400/300/110으로 돌아온다", near(s.timeline, 400) && near(s.right, 300) && near(s.memo, 110), s);
 await shot("resize_done.png");
+
+// ===== I. 캘린더 탭: "내 캘린더" 목록 너비 (2026-12-01) =====
+console.log("--- I. 캘린더 탭 목록 너비 ---");
+await js(`document.querySelector('.tab-button[data-tab="calendar"]').click()`); await sleep(800);
+await waitFor(async () => (await js(`!!document.querySelector(".fc-daygrid-body")`)), 8000);
+// 목록 너비, 달력 너비, 손잡이 가운데, 목록과 달력 사이 빈 곳의 가운데, 달력 표의 너비(FullCalendar가 px로 적어 둔다. 다시 맞추지 않으면 옛 값이 남는다)
+const calState = async () => JSON.parse(await js(`(() => {
+  const r = (s) => document.querySelector(s).getBoundingClientRect();
+  const h = r("#calendar-list-resize-handle");
+  const body = document.querySelector(".fc-daygrid-body");
+  return JSON.stringify({ list: r("#calendar-list").width, view: r("#calendar-view").width, viewLeft: r("#calendar-view").left,
+    handle: { x: h.left + h.width / 2, y: h.top + Math.min(200, h.height / 2) }, handleH: h.height, viewH: r("#calendar-view").height,
+    gapMid: (r("#calendar-list").right + r("#calendar-view").left) / 2, tableW: parseFloat(body.style.width) || body.getBoundingClientRect().width,
+    shown: getComputedStyle(document.getElementById("calendar-list-resize-handle")).display !== "none", set: settings.sidebarWidth });
+})()`));
+const savedSidebar = async () => (await api("/api/settings")).data.values.sidebarWidth;
+let c0 = await calState();
+check("기본: 내 캘린더 목록 200px", near(c0.list, 200) && c0.set === 200, c0);
+check("손잡이는 목록과 달력 사이 빈 곳의 가운데에 있고, 달력 높이만큼 길다", Math.abs(c0.handle.x - c0.gapMid) <= 1 && c0.handleH >= c0.viewH - 2, c0);
+check("손잡이 커서는 ↔(col-resize)", (await js(`getComputedStyle(document.getElementById("calendar-list-resize-handle")).cursor`)) === "col-resize");
+p = c0.handle;
+await mouse("mouseMoved", p.x, p.y, 0); await mouse("mousePressed", p.x, p.y);
+for (let i = 1; i <= 5; i++) await mouse("mouseMoved", p.x + 10 * i, p.y, 1);
+let c1 = await calState();
+check("끄는 동안 바로 넓어진다(+50 → 250px), 달력은 그만큼 좁아진다", near(c1.list, 250) && near(c0.view - c1.view, 50) && (await savedSidebar()) === 200, [c0, c1]);
+check("달력 표도 새 너비에 맞춰 다시 그려진다(달력 너비와 표 너비의 차이가 그대로)", Math.abs((c1.view - c1.tableW) - (c0.view - c0.tableW)) <= 1, [c0.view, c0.tableW, c1.view, c1.tableW]);
+await mouse("mouseReleased", p.x + 50, p.y);
+check("놓으면 250으로 저장된다", await waitFor(async () => (await savedSidebar()) === 250), await savedSidebar());
+check("설정 탭의 '내 캘린더 목록 너비' 슬라이더 글자도 250px", (await sliderText("sidebarWidth")) === "250px", await sliderText("sidebarWidth"));
+c1 = await calState();
+await drag(c1.handle.x, c1.handle.y, c1.handle.x + 300, c1.handle.y);
+check("오른쪽으로 많이 끌어도 300px에서 멈춘다", near((await calState()).list, 300) && (await waitFor(async () => (await savedSidebar()) === 300)), [await calState(), await savedSidebar()]);
+c1 = await calState();
+await drag(c1.handle.x, c1.handle.y, c1.handle.x - 400, c1.handle.y);
+check("왼쪽으로 많이 끌어도 120px에서 멈춘다", near((await calState()).list, 120) && (await waitFor(async () => (await savedSidebar()) === 120)), [await calState(), await savedSidebar()]);
+check("가로 스크롤이 생기지 않는다", (await js(`document.documentElement.scrollWidth - document.documentElement.clientWidth`)) <= 0);
+// 창이 좁아도(오늘 탭 손잡이가 숨는 1100px 미만) 캘린더 탭 손잡이는 그대로 쓴다
+await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
+c1 = await calState();
+check("좁은 창에서도 캘린더 탭 손잡이는 보인다", c1.shown, c1);
+await drag(c1.handle.x, c1.handle.y, c1.handle.x + 60, c1.handle.y);
+check("좁은 창에서도 끌어서 바꿀 수 있다(120 → 180)", near((await calState()).list, 180) && (await waitFor(async () => (await savedSidebar()) === 180)), [await calState(), await savedSidebar()]);
+await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
+// 끈 뒤에도 일정을 누르거나 목록의 체크박스를 쓰는 데 지장이 없다: 목록 줄 하나를 눌러 체크를 껐다 켠다
+const firstBox = JSON.parse(await js(`(() => { const b = document.querySelector("#calendar-list label input[type=checkbox]"); if (!b) return "null"; const r = b.getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2, checked: b.checked }); })()`));
+if (firstBox) {
+  await click(firstBox.x, firstBox.y); await sleep(300);
+  check("목록의 체크박스를 누를 수 있다(손잡이가 가리지 않는다)", (await js(`document.querySelector("#calendar-list label input[type=checkbox]").checked`)) === !firstBox.checked);
+  await click(firstBox.x, firstBox.y); await sleep(300);
+}
+// 설정 탭의 [기본값으로](화면 크기 칸)를 누르면 200으로 돌아온다
+await js(`document.querySelector('.tab-button[data-tab="settings"]').click()`); await sleep(300);
+await js(`document.getElementById("settings-reset").click()`);
+check("[기본값으로]를 누르면 200으로 저장된다", await waitFor(async () => (await savedSidebar()) === 200), await savedSidebar());
+await js(`document.querySelector('.tab-button[data-tab="calendar"]').click()`); await sleep(500);
+check("캘린더 탭 목록도 200px로 돌아온다", near((await calState()).list, 200), await calState());
 
 check("JS 오류 없음", jsErrors.length === 0, jsErrors);
 console.log(failed === 0 ? "\n전부 통과" : `\n실패 ${failed}개`);

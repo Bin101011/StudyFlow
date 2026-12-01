@@ -8102,9 +8102,9 @@ document.getElementById("today-settings-reset").addEventListener("click", functi
     resetSliders(todaySliderListElement);
 });
 
-// ----- 오늘 탭 크기 끌기 -----
-// 오늘 탭에서 칸 사이의 빈 곳을 좌우로 끌면 칸 너비가, 메모 위의 선을 위아래로 끌면 메모 칸 높이가 바뀐다.
-// 설정 탭의 슬라이더와 같은 설정값(timelineWidth, todayRightWidth, dayMemoHeight)을 바꾸는 또 하나의 방법이다.
+// ----- 칸 크기 끌기 (오늘 탭, 캘린더 탭) -----
+// 오늘 탭에서 칸 사이의 빈 곳을 좌우로 끌면 칸 너비가, 메모 위의 선을 위아래로 끌면 메모 칸 높이가 바뀐다. 캘린더 탭에서는 "내 캘린더" 목록과 달력 사이를 끌면 목록 너비가 바뀐다.
+// 설정 탭의 슬라이더와 같은 설정값(timelineWidth, todayRightWidth, dayMemoHeight, sidebarWidth)을 바꾸는 또 하나의 방법이다.
 // 끄는 동안은 화면에만 바로 반영하고, 마우스를 놓을 때 한 번 저장한다 (슬라이더의 input/change와 같은 방식).
 //
 // Pointer Events: pointerdown(누름) → pointermove(움직임) → pointerup(뗌). 마우스·터치패드·펜을 한 가지 방법으로 다루는 브라우저 이벤트다.
@@ -8123,7 +8123,8 @@ function syncSliderDisplay(key) {
 //  axis: "x"(좌우로 끌기) 또는 "y"(위아래로 끌기)
 //  direction: 1이면 오른쪽(아래)으로 끌 때 커지고, -1이면 왼쪽(위)으로 끌 때 커진다
 //  measure(): 지금 화면에 실제로 보이는 크기(px). 끄기를 시작할 때와, 값을 바꾼 뒤 CSS가 줄였는지 볼 때 쓴다
-function setupResizeHandle(handle, key, axis, direction, measure) {
+//  onChange(): (없어도 된다) 값이 바뀔 때마다 부른다. 캘린더 탭은 달력에 "칸 너비가 바뀌었으니 다시 맞춰라"를 알려야 한다
+function setupResizeHandle(handle, key, axis, direction, measure, onChange) {
     let start = null;  // 끄기 시작할 때의 { pos: 포인터 위치, size: 크기, changed: 값을 바꿨는지 }. null이면 끄는 중이 아니다
 
     handle.addEventListener("pointerdown", function (event) {
@@ -8162,6 +8163,9 @@ function setupResizeHandle(handle, key, axis, direction, measure) {
         }
         start.changed = true;
         syncSliderDisplay(key);
+        if (onChange) {
+            onChange();
+        }
     });
 
     // 끄기를 끝낸다: 손을 뗐거나(pointerup), 브라우저가 끄기를 취소했거나(pointercancel), 붙잡기가 풀렸을 때(lostpointercapture)
@@ -8191,6 +8195,13 @@ setupResizeHandle(document.getElementById("inbox-resize-handle"), "todayRightWid
 });
 setupResizeHandle(document.getElementById("day-memo-resize-handle"), "dayMemoHeight", "y", -1, function () {
     return dayMemoInput.getBoundingClientRect().height;
+});
+// 캘린더 탭: "내 캘린더" 목록과 달력 사이를 끌면 목록 너비(sidebarWidth, 설정 탭의 "내 캘린더 목록 너비"와 같은 값)가 바뀐다.
+// 달력(FullCalendar)은 자기 칸의 너비가 바뀐 것을 스스로 모르므로 updateSize로 다시 맞추게 한다 (슬라이더도 applySettings에서 같은 일을 한다)
+setupResizeHandle(document.getElementById("calendar-list-resize-handle"), "sidebarWidth", "x", 1, function () {
+    return document.getElementById("calendar-list").getBoundingClientRect().width;
+}, function () {
+    calendar.updateSize();
 });
 
 // 일정 추가 창에서 미리 선택해둘 캘린더를 정한다.

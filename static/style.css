@@ -415,10 +415,22 @@ main {
     margin-left: -16px;  /* "내 캘린더" 목록이 화면 왼쪽에서 너무 멀어서 왼쪽으로 당긴다. 화면 왼쪽 끝과의 간격이 8px이 되도록 (처음 24px). 달력도 그만큼 넓어진다 */
 }
 
-/* 왼쪽 캘린더 목록의 폭. 설정 탭의 슬라이더로 바꾼다 */
+/* 왼쪽 캘린더 목록의 폭. 설정 탭의 슬라이더로 바꾸거나, 목록과 달력 사이의 손잡이를 끌어서 바꾼다 */
 #calendar-list {
     width: var(--sidebar-width);
     flex-shrink: 0;  /* 달력이 넓어져도 목록이 줄어들지 않게 한다 */
+    position: relative;  /* 목록과 달력 사이의 손잡이(.col-resize-handle)가 이 목록을 기준으로 자리를 잡는다 */
+}
+
+/* 목록과 달력 사이의 손잡이: 사이 빈 곳(8px)의 가운데에 폭 10px로 놓는다(목록 오른쪽 끝에서 -1~9px).
+   빈 곳이 오늘 탭(32px)보다 좁아서 손잡이도 조금 좁고, 가운데 세로선 자리도 거기에 맞춘다. 목록은 달력 높이만큼 늘어나 있어서 손잡이도 달력 높이만큼이다 */
+#calendar-list > .col-resize-handle {
+    right: -9px;
+    width: 10px;
+}
+
+#calendar-list > .col-resize-handle::after {
+    left: 4px;
 }
 
 #calendar-list h2 {
@@ -997,9 +1009,11 @@ body.resizing-y * {
     user-select: none;
 }
 
-/* 창이 좁아 칸 배치가 바뀌면(아래 1100px 미만 규칙) 칸 경계 손잡이는 숨긴다. 그때는 설정 탭의 슬라이더로 바꾼다 */
+/* 창이 좁아 오늘 탭의 칸 배치가 바뀌면(아래 1100px 미만 규칙) 오늘 탭의 칸 경계 손잡이는 숨긴다. 그때는 설정 탭의 슬라이더로 바꾼다.
+   캘린더 탭의 손잡이는 창이 좁아도 배치가 그대로라 숨기지 않는다 */
 @media (max-width: 1099px) {
-    .col-resize-handle {
+    #timeline-column > .col-resize-handle,
+    #inbox-column > .col-resize-handle {
         display: none;
     }
 }

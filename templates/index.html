@@ -89,6 +89,8 @@
                         <h2>내 캘린더</h2>
                         <button id="calendar-add-button" title="새 캘린더 만들기">+</button>
                     </div>
+                    <!-- 목록과 달력 사이의 손잡이: 좌우로 끌면 "내 캘린더" 목록의 너비가 바뀐다 (app.js의 "칸 크기 끌기"와 같은 장치) -->
+                    <div class="col-resize-handle" id="calendar-list-resize-handle" title="좌우로 끌어서 내 캘린더 목록 너비 바꾸기"></div>
                 </aside>
                 <!-- 오른쪽: 달력이 그려질 빈 칸. FullCalendar가 이 안에 달력을 만든다 -->
                 <!-- wrap-all-day: 일정(종일, 시간 있는 일정 모두)의 긴 제목을 줄바꿈한다. 이름은 종일 일정만 하던 때의 것이다. 설정 탭의 스위치에 따라 app.js가 붙였다 뗀다 -->
@@ -134,7 +136,7 @@
                             <div id="timeline-grid" class="tl-grid"></div>
                         </div>
                     </div>
-                    <!-- 시간표 칸과 가운데 칸 사이의 손잡이: 좌우로 끌면 시간표 칸의 너비가 바뀐다 (app.js의 "오늘 탭 크기 끌기") -->
+                    <!-- 시간표 칸과 가운데 칸 사이의 손잡이: 좌우로 끌면 시간표 칸의 너비가 바뀐다 (app.js의 "칸 크기 끌기") -->
                     <div class="col-resize-handle" id="timeline-resize-handle" title="좌우로 끌어서 시간표 칸 너비 바꾸기"></div>
                 </section>
 
